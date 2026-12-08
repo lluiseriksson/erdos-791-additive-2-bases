@@ -1,0 +1,611 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{problem}[theorem]{Open Problem}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathcal{P}}
+\newcommand{\Leb}{\mathrm{Leb}}
+\newcommand{\conv}{\mathrm{conv}}
+\newcommand{\1}{\mathbf{1}}
+
+\title{\bfseries A Two-Domain Pinned-Phase Semidefinite Duality Bound\\for Finite Additive $2$-Bases (Erd\H{o}s Problem \#791)}
+
+\author{Lluis Eriksson}
+
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Let $g(n)$ denote the minimum cardinality of a finite additive $2$-basis $A \subseteq \N_0$ satisfying $\{0,1,\dots,n-1\} \subseteq A + A$, and let $n(2,k)$ denote the maximum range $n$ covered by a $k$-element $2$-basis. Determining the asymptotic constant $\alpha := \limsup_{k\to\infty} n(2,k)/k^2 = (\liminf_{n\to\infty} g(n)^2/n)^{-1}$ is Erd\H{o}s Problem \#791, introduced by Rohrbach in 1937. We prove the new upper bound
+\[
+  \limsup_{k \to \infty} \frac{n(2,k)}{k^2} \;\le\; \frac{227}{500} \;=\; 0.4540,
+  \qquad\text{equivalently}\qquad
+  \liminf_{n \to \infty} \frac{g(n)^2}{n} \;\ge\; \frac{500}{227} \;\approx\; 2.202643,
+\]
+improving Gang Yu's published bound $0.4585$ (\emph{J.\ Number Theory} 2015; $g(n)^2/n \ge 2.181025$) and Sultan M.\ Alzahrani's subsequent thesis bound $0.45504$ (Kent State University, 2016; $g(n)^2/n \ge 2.197609$).
+
+Our proof reduces finite $2$-bases to Borel probability measures $\mu \in \Prob([0,1])$ satisfying $\mu * \mu = c\,\Leb|_{[0,1]} + r_0 + r_1$ ($c = 2\alpha$, $\varepsilon = 1 - c$), with an atomic-safe split into $r_0$ on closed $[0,1]$ (mass $(1-\theta)\varepsilon$) and $r_1$ on half-open $(1,2]$ (mass $\theta\varepsilon$). Three innovations overcome previous barriers: (i)~a free nonnegative piecewise-linear dual weight $w_0(t) \ge 0$ on $[0,1]$ that smooths the $x+y=1$ jump; (ii)~exact two-domain Fourier Minkowski-hull outer polygons paired with purely algebraic \emph{parabola-tangent sum-of-squares} phase pinning (requiring zero complex analysis); and (iii)~spectral cutting-plane rank-$1$ positive-semidefinite kernels $\sum_r \sigma_r f_r(x)f_r(y)$ ($\sigma_r \ge 0$) that exclude non-product dual measures. Across $12$ contiguous rational slices partitioning $\theta \in [0,1]$, all continuum inequalities are certified by an AST-audited zero-float exact-$\Q$ verifier ($S=10^{12}$ scaled-integer interval arithmetic on dyadic right triangles aligned with every knot), independently cross-checked by an adversarial test suite, while all $44$ finite-support algebraic, moment, sum-of-squares, pinning, duality, and partition lemmas are formalized constructively in Lean~4.36.0 (\texttt{Init}-only, zero \texttt{sorry}, zero \texttt{Classical.choice}); the weak-$*$ continuum limit and transcendental interval verification lie outside the Lean kernel and are documented in full here and in Appendix~\ref{app:s02}.
+\end{abstract}
+
+\section{Introduction and Historical Context}
+\label{sec:intro}
+
+A finite set $A \subseteq \N_0 := \{0, 1, 2, \dots\}$ is a \emph{finite additive $2$-basis} (also called a \emph{restricted} or \emph{extremal additive $2$-basis}) for $\{0, 1, \dots, n-1\}$ if every integer $m \in \{0, 1, \dots, n-1\}$ can be expressed as $m = a + b$ with $a, b \in A$ (repetitions allowed). Define
+\begin{align*}
+  g(n) &\;:=\; \min\bigl\{|A| : A \subseteq \N_0,\; \{0,1,\dots,n-1\} \subseteq A + A\bigr\}, \\
+  n(2,k) &\;:=\; \max\bigl\{n \in \N : \exists\, A \subseteq \N_0,\; |A|=k,\; \{0,1,\dots,n-1\} \subseteq A + A\bigr\}.
+\end{align*}
+Since elements $\ge n$ cannot participate in any sum $a+b \le n-1$, any $k$-element basis $A$ covering $\{0,\dots,n-1\}$ can be replaced by $A' := A \cap \{0,\dots,n-1\}$ (with $|A'| \le k$ and $\{0,\dots,n-1\} \subseteq A'+A'$); for an extremal basis realizing $n = n(2,k)$, necessarily $A \subseteq \{0,\dots,n-1\}$ because $n(2,k)$ is strictly increasing in $k$ (for any basis $A'$ of $\{0,\dots,n-1\}$ with $A' \subseteq \{0,\dots,n-1\}$, we have $n \notin A'$ and $0 \in A'$, so adjoining $n$ strictly increases $|A'|$ by $1$ and covers $n = 0+n$). The elementary counting inequality $\binom{k+1}{2} \ge n$ gives $n(2,k)/k^2 \le \frac{1}{2} + \frac{1}{2k}$, so $\limsup_{k\to\infty} n(2,k)/k^2 \le \frac{1}{2}$ (equivalently $\liminf_{n\to\infty} g(n)^2/n \ge 2$). In 1937, Hans Rohrbach~\cite{Rohrbach1937} proved the first nontrivial improvement, establishing that the asymptotic extremal ratio
+\[
+  \alpha := \limsup_{k \to \infty} \frac{n(2,k)}{k^2} \;=\; \Bigl(\liminf_{n \to \infty} \frac{g(n)^2}{n}\Bigr)^{-1}
+\]
+satisfies $\alpha \le 0.4992$, and asked for its exact value. This problem is recorded as \emph{Erd\H{o}s Problem \#791}~\cite{ErdosProblems791}. Over nearly nine decades, successive upper bounds have been obtained by Moser~\cite{Moser1960}, Riddell~\cite{Riddell1960}, Moser--Pounder--Riddell~\cite{MPR1969}, Klotz~\cite{Klotz1969}, G\"unt\"urk--Nathanson~\cite{GN2006}, Gang Yu~\cite{Yu2009,Yu2015}, and Sultan M.\ Alzahrani~\cite{Alzahrani2016} (see Table~\ref{tab:history}). On the constructive side, Mrose~\cite{Mrose1979} achieved $\liminf_{k\to\infty} n(2,k)/k^2 \ge 2/7 \approx 0.285714$, improved by Kohonen~\cite{Kohonen2017} to $85/294 \approx 0.289116$ ($g(n)^2/n \le 294/85 \approx 3.458824$).
+
+\begin{table}[t]
+\centering
+\caption{89-year progression of upper bounds on $\alpha = \limsup_{k\to\infty} n(2,k)/k^2$ (and equivalent lower bounds on $g(n)^2/n = 1/\alpha$) for Erd\H{o}s Problem \#791.}
+\label{tab:history}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Reference & Year & Upper bound on $\alpha$ & Lower bound on $g(n)^2/n$ \\
+\midrule
+Trivial counting & --- & $1/2 = 0.500000$ & $2.000000$ \\
+Rohrbach~\cite{Rohrbach1937} & 1937 & $0.4992$ & $2.003205$ \\
+Moser~\cite{Moser1960} & 1960 & $0.4903$ & $2.039568$ \\
+Riddell~\cite{Riddell1960} & 1960 & $0.4867$ & $2.054654$ \\
+Moser--Pounder--Riddell~\cite{MPR1969} & 1969 & $0.4847$ & $2.063132$ \\
+Klotz~\cite{Klotz1969} & 1969 & $0.4802$ & $2.082466$ \\
+G\"unt\"urk--Nathanson~\cite{GN2006} & 2006 & $0.4789$ & $2.088119$ \\
+Yu~\cite{Yu2009} & 2009 & $0.46972$ & $2.128928$ \\
+Yu~\cite{Yu2015} (\emph{J.\ Number Theory}) & 2015 & $0.4585$ & $2.181025$ \\
+Alzahrani~\cite{Alzahrani2016} (M.S.\ thesis under Yu) & 2016 & $0.45504$ & $2.197609$ \\
+\midrule
+\textbf{This work (exact rational)} & \textbf{2026} & $\mathbf{227/500 = 0.454000}$ & $\mathbf{500/227 \approx 2.202643}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Main Theorem]
+\label{thm:main}
+Every sequence of finite additive $2$-bases satisfies
+\[
+  \limsup_{k \to \infty} \frac{n(2,k)}{k^2} \;\le\; \frac{227}{500} \;=\; 0.4540,
+  \qquad\text{equivalently}\qquad
+  \liminf_{n \to \infty} \frac{g(n)^2}{n} \;\ge\; \frac{500}{227} \;=\; 2.20264317\dots
+\]
+More generally, no Borel probability measure $\mu \in \Prob([0,1])$ satisfies the continuous autoconvolution domination $(\mu * \mu)(E) \ge \frac{227}{250}\,\Leb(E)$ for all Borel sets $E \subseteq [0,1]$.
+\end{theorem}
+
+Note that Theorem~\ref{thm:main} reduces Gang Yu's standing peer-reviewed bound $0.4585$~\cite{Yu2015} by $9/2000 = 0.0045$ (raising the lower bound on $g(n)^2/n$ by $+0.02162$) and improves Alzahrani's thesis bound $0.45504$~\cite{Alzahrani2016} by $13/12500 = 0.00104$ (raising $g(n)^2/n$ by $+0.00503$). Figure~\ref{fig:timeline} displays the historical trajectory alongside an empirical ablation of our four dual-relaxation components obtained by running the cutting-plane solver of Section~\ref{sec:duality} with each component enabled sequentially: (1)~base Fourier + moment linear constraints alone stall near $0.4848$; (2)~introducing the nonnegative dyadic hat weight $w_0(t)\ge 0$ lowers the feasible bound to $0.4720$; (3)~splitting $r$ into $r_0|_{[0,1]} + r_1|_{(1,2]}$ across $\theta$-slices with two-domain Fourier hulls lowers it to $0.4658$; and (4)~adding rank-$1$ PSD cutting planes drives the certified bound to $227/500 = 0.4540$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig1_record_timeline.png}
+\caption{(a)~89-year record progression on Erd\H{o}s Problem \#791 from Rohrbach (1937) to $\alpha \le 227/500 = 0.4540$. (b)~Ablation progression showing how each component of our dual relaxation tightens the bound produced by the cutting-plane solver.}
+\label{fig:timeline}
+\end{figure}
+
+\section{Discrete-to-Continuous Measure Reduction and Atomic Safety}
+\label{sec:reduction}
+
+We begin with a complete, self-contained reduction from discrete additive $2$-bases to continuous autoconvolution inequalities on $[0,1]$, paying explicit attention to boundary atoms at $t=1$.
+
+\begin{theorem}[Weak-$*$ Limit Decomposition]
+\label{thm:reduction}
+Suppose $\alpha_0 := \limsup_{k\to\infty} n(2,k)/k^2 \in (0, 1/2]$ (where $\alpha_0 \le 1/2$ by the trivial counting bound of Section~\ref{sec:intro}). Then for every $c \in (0, 2\alpha_0]$ there exists a Borel probability measure $\mu \in \Prob([0,1])$ which, for this fixed $(\mu, c)$, admits a unique decomposition
+\begin{equation}
+\label{eq:conv-decomp}
+  \mu * \mu \;=\; c\,\Leb|_{[0,1]} \;+\; r_0 \;+\; r_1,
+\end{equation}
+where $r_0$ is a finite nonnegative Borel measure supported on the \emph{closed} interval $[0,1]$, $r_1$ is a finite nonnegative Borel measure supported on the \emph{half-open} interval $(1,2]$, and with $\varepsilon := 1 - c \in [0, 1)$, there exists $\theta \in [0, 1]$ such that
+\[
+  \varepsilon_0 := r_0([0,1]) = (1 - \theta)\varepsilon, \qquad \varepsilon_1 := r_1((1,2]) = \theta\varepsilon.
+\]
+\end{theorem}
+
+\begin{proof}
+Choose a sequence of extremal finite additive $2$-bases $A_j$ realizing $n_j = n(2, k_j)$ with $k_j := |A_j| \to \infty$ and $n_j / k_j^2 \to \alpha_0$. As noted in Section~\ref{sec:intro}, extremality ensures $A_j \subseteq \{0, 1, \dots, n_j - 1\}$ (indeed, even for any non-extremal sequence, replacing $A_j$ by $A'_j := A_j \cap \{0, \dots, n_j - 1\}$ gives $|A'_j| \le k_j$ and $n_j / |A'_j|^2 \ge n_j / k_j^2$, forcing $|A'_j|/k_j \to 1$ along a maximizing sequence). For each $j$, define the empirical probability measure $\mu_j := \frac{1}{k_j}\sum_{a \in A_j} \delta_{a/n_j} \in \Prob([0,1])$. Its autoconvolution is
+\[
+  \mu_j * \mu_j \;=\; \frac{1}{k_j^2}\sum_{m=0}^{2n_j-2} r_j(m)\,\delta_{m/n_j},
+  \qquad\text{where } r_j(m) := \#\{(a,b) \in A_j^2 : a + b = m\}.
+\]
+For every $m \in \{0, 1, \dots, n_j - 1\}$, the basis property yields $r_j(m) \ge 1$. Moreover, if $m$ is not of the diagonal form $2a$ with $a \in A_j$, then any pair $(a,b) \in A_j^2$ with $a+b=m$ satisfies $a \neq b$, so $(a,b)$ and $(b,a)$ are distinct ordered representations and hence $r_j(m) \ge 2$. Since there are at most $k_j$ diagonal integers $2a$ ($a \in A_j$), letting $D_j := \{m \in \{0,\dots,n_j-1\} : r_j(m) = 1\}$ we have $|D_j| \le k_j$ and $r_j(m) \ge 2 - \1_{D_j}(m)$ for every $0 \le m < n_j$.
+
+By Banach--Alaoglu compactness of $\Prob([0,1])$ in the weak-$*$ topology (equivalently Prokhorov's theorem), passing to a subsequence we obtain $\mu \in \Prob([0,1])$ with $\mu_j \rightharpoonup^* \mu$. Because $(x,y) \mapsto \varphi(x+y)$ is continuous on $[0,1]^2$ for every $\varphi \in C([0,2])$, the product measures converge weakly $\mu_j \otimes \mu_j \rightharpoonup^* \mu \otimes \mu$, and therefore $\mu_j * \mu_j \rightharpoonup^* \mu * \mu$ in $\Prob([0,2])$.
+
+Now let $\varphi \in C([0,2])$ be nonnegative everywhere with $\|\varphi\|_\infty := \sup_{[0,2]} \varphi$. Then
+\begin{align*}
+  \int_{[0,2]} \varphi\,d(\mu_j * \mu_j)
+  &\;\ge\; \frac{1}{k_j^2}\sum_{m=0}^{n_j-1} \bigl(2 - \1_{D_j}(m)\bigr)\,\varphi\!\left(\frac{m}{n_j}\right) \\
+  &\;\ge\; \frac{2 n_j}{k_j^2}\cdot \frac{1}{n_j}\sum_{m=0}^{n_j-1} \varphi\!\left(\frac{m}{n_j}\right) \;-\; \frac{\|\varphi\|_\infty}{k_j}.
+\end{align*}
+Taking $j \to \infty$, we have $2n_j/k_j^2 \to 2\alpha_0$, $\frac{1}{n_j}\sum_{m=0}^{n_j-1}\varphi(m/n_j) \to \int_0^1 \varphi(t)\,dt$ by Riemann integrability of $\varphi$, and $\|\varphi\|_\infty / k_j \to 0$. Consequently,
+\[
+  \int_{[0,2]} \varphi\,d(\mu * \mu) \;\ge\; 2\alpha_0 \int_0^1 \varphi(t)\,dt \;\ge\; c \int_0^1 \varphi(t)\,dt
+\]
+for every nonnegative $\varphi \in C([0,2])$ and every $c \in (0, 2\alpha_0]$. By the Riesz--Markov representation theorem (or Urysohn approximation of open sets and outer regularity of finite Borel measures on $[0,2]$), the signed Borel measure $r := \mu * \mu - c\,\Leb|_{[0,1]}$ is nonnegative on all Borel subsets of $[0,2]$, with total mass $r([0,2]) = 1 - c = \varepsilon \in [0, 1)$. Defining $r_0(E) := r(E \cap [0,1])$ and $r_1(E) := r(E \cap (1,2])$ gives the unique decomposition~\eqref{eq:conv-decomp} for this $(\mu, c)$. Since $r_0([0,1]) + r_1((1,2]) = \varepsilon$, setting $\theta := r_1((1,2])/\varepsilon \in [0,1]$ (or $\theta = 0$ if $\varepsilon=0$) completes the proof.
+\end{proof}
+
+\begin{remark}[Atomic Boundary Safety at $t = 1$]
+\label{rem:atomic}
+Assigning any possible atom of $\mu * \mu$ at $t = 1$ to $r_0$ (closed $[0,1]$) rather than $r_1$ (half-open $(1,2]$) is essential for unconditional rigor. Under this convention:
+\begin{enumerate}
+  \item For every Borel measurable function $g$ on $[0,1]^2$ bounded by $c_{\mathrm{in}} - w_0(x+y)$ when $x+y \le 1$ (with $w_0 \ge 0$ on $[0,1]$) and by $c_{\mathrm{in}} + d_{\mathrm{co}}$ when $x+y > 1$, the exact product integral satisfies
+  \[
+    \iint_{[0,1]^2} g\,d(\mu\otimes\mu)
+    \;\le\; c_{\mathrm{in}} + d_{\mathrm{co}}\,\varepsilon_1 - c\int_0^1 w_0(t)\,dt - \int_{[0,1]} w_0(t)\,dr_0(t)
+    \;\le\; c_{\mathrm{in}} + d_{\mathrm{co}}\,\varepsilon_1 - c\int_0^1 w_0(t)\,dt.
+  \]
+  \item Every continuous function $D(t)$ on $[0,2]$ satisfies $\int_{[0,1]} D\,dr_0 \ge \varepsilon_0 \min_{[0,1]} D$ and $\int_{(1,2]} D\,dr_1 \ge \varepsilon_1 \min_{[1,2]} D$, because $(1,2] \subseteq [1,2]$.
+  \item Similarly, $\int_{(1,2]} e^{iut}\,dr_1(t) \in \varepsilon_1\,\conv(\{e^{iut} : t \in [1,2]\})$, and $\int_{(1,2]} e^{-st}\,dr_1(t) \in [\varepsilon_1 e^{-2s}, \varepsilon_1 e^{-s}]$ for every $s > 0$.
+\end{enumerate}
+Thus no regularity or atomlessness assumption on $\mu$ is ever needed.
+\end{remark}
+
+We now collect the elementary structural inequalities satisfied by any $\mu \in \Prob([0,1])$ obeying~\eqref{eq:conv-decomp} with $\theta \in [\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}]$. Set
+\[
+  \varepsilon_{0,\mathrm{lo}} := (1-\theta_{\mathrm{hi}})\varepsilon,\quad
+  \varepsilon_{0,\mathrm{hi}} := (1-\theta_{\mathrm{lo}})\varepsilon,\quad
+  \varepsilon_{1,\mathrm{lo}} := \theta_{\mathrm{lo}}\varepsilon,\quad
+  \varepsilon_{1,\mathrm{hi}} := \theta_{\mathrm{hi}}\varepsilon.
+\]
+
+\begin{proposition}[Moments, Dyadic Ramps, and Two-Domain Laplace Bounds]
+\label{prop:constraints}
+Let $X, Y \sim \mu$ be i.i.d.\ random variables obeying~\eqref{eq:conv-decomp} with $\theta \in [\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}]$, and let $F(x) := \mu([0,x])$ be the right-continuous cumulative distribution function. Then:
+\begin{enumerate}
+  \item \textbf{Linear and quadratic moments:} $E_1 := \E[X+Y]$ satisfies
+  \[
+    E_{1,\mathrm{lo}} \;:=\; \frac{c}{2} + \varepsilon_{1,\mathrm{lo}} \;\le\; E_1 \;\le\; \frac{c}{2} + \varepsilon_{0,\mathrm{hi}} + 2\varepsilon_{1,\mathrm{hi}} \;=:\; E_{1,\mathrm{hi}},
+  \]
+  and since $\E[X^2+Y^2] = \E[(X+Y)^2] - \frac{1}{2}E_1^2$,
+  \[
+    E_{2,\mathrm{lo}} \;:=\; \frac{c}{3} + \varepsilon_{1,\mathrm{lo}} - \frac{1}{2}E_{1,\mathrm{hi}}^2
+    \;\le\; \E[X^2 + Y^2] \;\le\;
+    \frac{c}{3} + \varepsilon_{0,\mathrm{hi}} + 4\varepsilon_{1,\mathrm{hi}} - \frac{1}{2}E_{1,\mathrm{lo}}^2 \;=:\; E_{2,\mathrm{hi}}.
+  \]
+  (One could further sharpen $\varepsilon_{0,\mathrm{hi}} + 2\varepsilon_{1,\mathrm{hi}}$ to $\varepsilon + \varepsilon_{1,\mathrm{hi}}$ via $\varepsilon_0 + \varepsilon_1 = \varepsilon$; the conservative decoupled bounds above are valid and match our verifier.)
+  \item \textbf{CDF, tail, and dyadic ramps:} For all $x \in [0,1]$, $F(x)^2 \ge (\mu * \mu)([0,x]) \ge c x$, and $(1 - F(1/2))^2 \le (\mu * \mu)((1,2]) = \varepsilon_1 \le \varepsilon_{1,\mathrm{hi}}$, whence
+  \[
+    F(x) \;\ge\; F_{\mathrm{lb}}(x) \;:=\; \max\bigl(\sqrt{c x},\; \1_{x \ge 1/2}(1 - \sqrt{\varepsilon_{1,\mathrm{hi}}})\bigr).
+  \]
+  Consequently, for every ramp $\phi_\tau(x) := \max(0, 1 - x/\tau)$ with $\tau \in (0,1]$,
+  \[
+    \E[\phi_\tau(X)] \;=\; \frac{1}{\tau}\int_0^\tau F(x)\,dx \;\ge\; \frac{1}{\tau}\int_0^\tau F_{\mathrm{lb}}(x)\,dx \;=:\; R_{\mathrm{lb}}(\tau).
+  \]
+  \item \textbf{Two-domain Laplace transform:} For every $s > 0$, $L(s) := \E[e^{-sX}] \in (0,1]$ satisfies $L(s)^2 = \E[e^{-s(X+Y)}]$ and therefore $L_{\min}(s) \le L(s) \le L_{\max}(s)$, where
+  \begin{align*}
+    L_{\min}(s) &\;:=\; \sqrt{\frac{c(1-e^{-s})}{s} + e^{-s}\varepsilon_{0,\mathrm{lo}} + e^{-2s}\varepsilon_{1,\mathrm{hi}}}, \\
+    L_{\max}(s) &\;:=\; \min\!\left(1,\; \sqrt{\frac{c(1-e^{-s})}{s} + \varepsilon_{0,\mathrm{hi}} + e^{-s}\varepsilon_{1,\mathrm{lo}}}\right).
+  \end{align*}
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1)~Integrating $t$ and $t^2$ against~\eqref{eq:conv-decomp} gives $E_1 = \frac{c}{2} + \int_{[0,1]} t\,dr_0 + \int_{(1,2]} t\,dr_1 \in [\frac{c}{2}+\varepsilon_1, \frac{c}{2}+\varepsilon_0+2\varepsilon_1]$ and $\E[(X+Y)^2] \in [\frac{c}{3}+\varepsilon_1, \frac{c}{3}+\varepsilon_0+4\varepsilon_1]$. Using $\varepsilon_0 \in [\varepsilon_{0,\mathrm{lo}}, \varepsilon_{0,\mathrm{hi}}]$, $\varepsilon_1 \in [\varepsilon_{1,\mathrm{lo}}, \varepsilon_{1,\mathrm{hi}}]$, and the identity $\E[(X+Y)^2] = \E[X^2+Y^2] + 2\E[X]^2 = \E[X^2+Y^2] + \frac{1}{2}E_1^2$ yields the bounds.
+
+(2)~Because $X, Y \ge 0$, the event $\{X+Y \le x\}$ is contained in $\{X \le x, Y \le x\}$, giving $F(x)^2 \ge (\mu*\mu)([0,x]) \ge cx$. Similarly, $\{X > \frac{1}{2}, Y > \frac{1}{2}\} \subseteq \{X+Y > 1\}$ gives $(1 - F(\frac{1}{2}))^2 \le \varepsilon_1 \le \varepsilon_{1,\mathrm{hi}}$, and monotonicity of $F$ implies $F(x) \ge F(\frac{1}{2}) \ge 1 - \sqrt{\varepsilon_{1,\mathrm{hi}}}$ for all $x \ge \frac{1}{2}$. By Tonelli's theorem,
+\[
+  \int_{[0,1]} \max\!\left(0, 1 - \frac{x}{\tau}\right) d\mu(x)
+  \;=\; \int_{[0,1]} \left(\frac{1}{\tau}\int_0^\tau \1_{x \le t}\,dt\right) d\mu(x)
+  \;=\; \frac{1}{\tau}\int_0^\tau F(t)\,dt \;\ge\; \frac{1}{\tau}\int_0^\tau F_{\mathrm{lb}}(t)\,dt.
+\]
+
+(3)~Since $e^{-st}$ is decreasing, $\int_{[0,1]} e^{-st}\,dr_0 + \int_{(1,2]} e^{-st}\,dr_1$ is bounded below by $e^{-s}\varepsilon_0 + e^{-2s}\varepsilon_1 = e^{-s}\varepsilon - (e^{-s} - e^{-2s})\varepsilon_1 \ge e^{-s}\varepsilon_{0,\mathrm{lo}} + e^{-2s}\varepsilon_{1,\mathrm{hi}}$ (minimized at $\theta = \theta_{\mathrm{hi}}$) and bounded above by $\varepsilon_0 + e^{-s}\varepsilon_1 = \varepsilon - (1-e^{-s})\varepsilon_1 \le \varepsilon_{0,\mathrm{hi}} + e^{-s}\varepsilon_{1,\mathrm{lo}}$ (maximized at $\theta = \theta_{\mathrm{lo}}$). Adding $\int_0^1 c e^{-st}\,dt = c(1-e^{-s})/s$ and taking square roots yields the claim.
+\end{proof}
+
+\section{Two-Domain Fourier Minkowski Hull and Algebraic Parabola-Tangent SOS Pinning}
+\label{sec:fourier}
+
+A central limitation of earlier Fourier arguments~\cite{GN2006,Yu2009,Yu2015} is that $\hat{\mu}(u)^2 = \int_0^2 e^{iut}\,d(\mu*\mu)(t)$ leaves the phase of $\hat{\mu}(u) = C(u) + i S(u)$ entangled with the unknown residual measure $r$. By splitting $r = r_0|_{[0,1]} + r_1|_{(1,2]}$ across slices $\theta \in [\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}]$, we localize $z := \hat{\mu}(u)^2$ inside a sharp two-domain Minkowski sum, and then extract tight rational bounds on $C(u), S(u), |w|^2$ using purely algebraic sum-of-squares identities.
+
+Let $u > 0$, $C := \int_0^1 \cos(ux)\,d\mu(x)$, $S := \int_0^1 \sin(ux)\,d\mu(x)$, and $w := C + iS = \hat{\mu}(u)$. Then
+\begin{equation}
+\label{eq:z-decomp}
+  z \;:=\; w^2 \;=\; a + i b \;=\; c\,I_u \;+\; (1-\theta)\varepsilon\,z_0 \;+\; \theta\varepsilon\,z_1,
+\end{equation}
+where $a = C^2 - S^2$, $b = 2CS$, $I_u := \int_0^1 e^{iut}\,dt = \frac{\sin u}{u} + i\frac{1-\cos u}{u}$, $z_0 \in \conv(\Gamma(0,u))$, and $z_1 \in \conv(\Gamma(u,2u))$ with circular arcs $\Gamma(\alpha_0,\alpha_1) := \{e^{i\phi} : \phi \in [\alpha_0,\alpha_1]\}$.
+
+\begin{lemma}[Exact Rational Outer Polygon for the Two-Domain Minkowski Hull]
+\label{lem:hull}
+For any arc $\Gamma(\alpha_0, \alpha_1)$ partitioned into sub-arcs $[\beta_j, \beta_{j+1}]$ of length $\delta_j < \pi/2$, every point of $\Gamma(\alpha_0, \alpha_1)$ lies in the convex hull of the endpoints $\{e^{i\beta_j}\}$ together with the tangent intersections $T(\beta_j,\beta_{j+1}) := \sec(\delta_j/2)\,e^{i(\beta_j+\beta_{j+1})/2}$. Consequently, if $V_0, V_1$ are finite sets with $\Gamma(0,u) \subseteq \conv(V_0)$ and $\Gamma(u,2u) \subseteq \conv(V_1)$, and if for each exact direction $d_k = (p_k, q_k) \in \Z^2$ we set
+\[
+  h_k \;\ge\; \max_{\theta \in \{\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}\}}
+  \Bigl(d_k \cdot (c I_u) + (1-\theta)\varepsilon \max_{v_0 \in V_0} (d_k \cdot v_0) + \theta\varepsilon \max_{v_1 \in V_1} (d_k \cdot v_1)\Bigr),
+\]
+then every $z = (a,b)$ of the form~\eqref{eq:z-decomp} with $\theta \in [\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}]$ lies inside the finite rational convex polygon $P := [-2,2]^2 \cap \bigcap_{k=1}^{N} \{(a,b) \in \R^2 : p_k a + q_k b \le h_k\} = \conv(Q_1, \dots, Q_m)$.
+\end{lemma}
+
+\begin{proof}
+For a sub-arc $[-\delta/2, \delta/2]$ ($\delta < \pi/2$), every $\phi \in [-\delta/2, \delta/2]$ satisfies $\cos\phi \ge \cos(\delta/2)$ and $\cos(\phi \mp \delta/2) \le 1$, which are precisely the three half-plane inequalities defining the triangle $\conv\{e^{-i\delta/2}, e^{i\delta/2}, (\sec(\delta/2), 0)\}$; rotating by $(\beta_j+\beta_{j+1})/2$ proves $\Gamma(\alpha_0,\alpha_1) \subseteq \conv(V)$. For any fixed $d_k \in \Z^2$, the functional $(\theta, z_0, z_1) \mapsto d_k \cdot (c I_u + (1-\theta)\varepsilon z_0 + \theta\varepsilon z_1)$ is affine in each variable separately, so its maximum over $[\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}] \times \conv(V_0) \times \conv(V_1)$ is attained on $\{\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}\} \times V_0 \times V_1$ and is bounded above by $h_k$. Since $|z| \le 1 \implies z \in [-2,2]^2$, intersecting sequentially with the $N$ half-planes $p_k a + q_k b \le h_k$ preserves containment of all valid $z$ by induction.
+\end{proof}
+
+\begin{lemma}[Algebraic Parabola-Tangent SOS Pinning]
+\label{lem:pinning}
+Let $C, S, a, b \in \R$ satisfy $a = C^2 - S^2$ and $b = 2CS$, and let $M > 0$ and $b_0 \in \R$. Then the following exact algebraic identities hold:
+\begin{align}
+  4 M^2 a + b^2 - 4 M^4 &\;=\; 4(C^2 - M^2)(M^2 + S^2), \label{eq:par-re}\\
+  -4 M^2 a + b^2 - 4 M^4 &\;=\; 4(S^2 - M^2)(M^2 + C^2), \label{eq:par-im}\\
+  4(C^2 - M^2)(M^2 + S^2) &\;=\; \bigl(4 M^2 a + 2 b_0 b - 4 M^4 - b_0^2\bigr) + (b - b_0)^2, \label{eq:tan-re}\\
+  4(S^2 - M^2)(M^2 + C^2) &\;=\; \bigl(-4 M^2 a + 2 b_0 b - 4 M^4 - b_0^2\bigr) + (b - b_0)^2. \label{eq:tan-im}
+\end{align}
+Consequently, for any convex polygon $P = \conv(Q_1, \dots, Q_m)$ containing $(a,b)$ with vertices $Q_j = (a_j, b_j)$:
+\begin{enumerate}
+  \item \textbf{Modulus bounds:} For any $U_2 \ge 0$, $C^2 + S^2 = \sqrt{a^2 + b^2} \le U_2$ whenever $a_j^2 + b_j^2 \le U_2^2$ for all $j$; and for any $L_2 \ge 0$, $C^2 + S^2 \ge L_2$ whenever there exists $(d_x, d_y)$ with $d_x^2 + d_y^2 \le 1$ such that $d_x a_j + d_y b_j \ge L_2$ for all $j$.
+  \item \textbf{Upper pinning:} If $4 M^2 a_j + b_j^2 \le 4 M^4$ for all $j$, then $|C| \le M$. If $-4 M^2 a_j + b_j^2 \le 4 M^4$ for all $j$, then $|S| \le M$.
+  \item \textbf{Lower pinning (strictly for $u \in (0, \pi]$, where $S \ge 0$ automatically):}
+  \begin{itemize}
+    \item If $b_j > 0$ and $4 M^2 a_j + 2 b_0 b_j \ge 4 M^4 + b_0^2$ for all $j$, then $C \ge M$.
+    \item If $b_j < 0$ and $4 M^2 a_j + 2 b_0 b_j \ge 4 M^4 + b_0^2$ for all $j$, then $C \le -M$.
+    \item If $-4 M^2 a_j + 2 b_0 b_j \ge 4 M^4 + b_0^2$ for all $j$, then $S \ge M$.
+  \end{itemize}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Substituting $a = C^2 - S^2$ and $b = 2CS$ into the left-hand side of~\eqref{eq:par-re} gives
+\[
+  4M^2 C^2 - 4M^2 S^2 + 4C^2 S^2 - 4M^4 \;=\; 4(C^2 - M^2)(M^2 + S^2).
+\]
+Replacing $(C, S, a)$ by $(S, C, -a)$ gives~\eqref{eq:par-im}. Writing $b^2 = 2 b_0 b - b_0^2 + (b - b_0)^2$ gives~\eqref{eq:tan-re}--\eqref{eq:tan-im}.
+
+For (1), $(a,b) \mapsto a^2+b^2$ is convex on $P$, so its maximum is attained at a vertex $Q_j$, while $a^2+b^2 = (C^2+S^2)^2$ and $U_2 \ge 0$ gives $C^2+S^2 \le U_2$; for the lower bound, linearity of $d_x a + d_y b$ on $P$ and Cauchy--Schwarz give $C^2+S^2 = \sqrt{a^2+b^2} \ge \sqrt{(d_x^2+d_y^2)(a^2+b^2)} \ge d_x a + d_y b \ge L_2$. For (2), $(a,b) \mapsto \pm 4M^2 a + b^2$ is convex on $P$, so checking the vertex inequalities implies $\pm 4M^2 a + b^2 \le 4M^4$ throughout $P$; dividing~\eqref{eq:par-re}--\eqref{eq:par-im} by $4(M^2+S^2) > 0$ or $4(M^2+C^2) > 0$ yields $C^2 \le M^2$ or $S^2 \le M^2$. For (3), the tangent expressions $\pm 4M^2 a + 2 b_0 b$ are linear on $P$, so checking them at the vertices $Q_j$ makes the parenthesized terms in~\eqref{eq:tan-re}--\eqref{eq:tan-im} nonnegative on $P$, and adding $(b - b_0)^2 \ge 0$ forces $C^2 \ge M^2$ or $S^2 \ge M^2$. When $u \in (0,\pi]$, $\sin(ux) \ge 0$ on $[0,1]$ implies $S \ge 0$, so $S^2 \ge M^2 \implies S \ge M$; moreover, if $b_j > 0$ for all $j$ then $b > 0$ on $P$, so $2CS = b > 0$ forces $C > 0$ and hence $C \ge M$ (and symmetrically $b < 0 \implies C \le -M$).
+\end{proof}
+
+Notice that every single assertion of Lemma~\ref{lem:pinning} is purely algebraic (requiring no branch cuts or continuity of $\sqrt{\cdot}$) and is formally proved in our Lean~4.36.0 development (\texttt{parabola\_real\_identity} through \texttt{modulus\_lower\_from\_projection}).
+
+\section{Master Dual Inequality and Rank-\texorpdfstring{$1$}{1} PSD Cutting Planes}
+\label{sec:duality}
+
+To refute the existence of a measure $\mu \in \Prob([0,1])$ obeying~\eqref{eq:conv-decomp} for $c = 227/250$ ($\varepsilon = 23/250$) on a slice $\theta \in [\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}]$, we construct an explicit symmetric kernel $H : [0,1]^2 \to \R$ partitioned into three \emph{disjoint} additive groups:
+\begin{equation}
+\label{eq:H-def}
+  H(x,y) \;=\; H_{\mathrm{marg}}(x,y) \;+\; D_{\mathrm{diag}}(x+y) \;+\; H_{\mathrm{PSD}}(x,y),
+\end{equation}
+where
+\begin{align}
+  H_{\mathrm{marg}}(x,y) \;&:=\; c_0 + a_S (x+y) + a_{X^2}(x^2+y^2)
+               + \sum_{k=1}^{16} \rho_k\bigl(\phi_{k/16}(x) + \phi_{k/16}(y)\bigr) \nonumber\\
+           &\qquad + \sum_{s \in \{1,2,4,8\}} \lambda_s\bigl(e^{-sx} + e^{-sy}\bigr) \nonumber\\
+           &\qquad + \sum_{u \in \mathcal{U}} \Bigl(\alpha_u\bigl(\cos(ux)+\cos(uy)\bigr) + \beta_u\bigl(\sin(ux)+\sin(uy)\bigr) + \gamma_u \cos(u(x-y))\Bigr), \label{eq:Hmarg}\\
+  D_{\mathrm{diag}}(t) \;&:=\; a_{S^2} t^2 + \sum_{s\in\{1,2,4,8\}} \eta_s e^{-st} + \sum_{u\in\mathcal{U}} \bigl(\delta_u \cos(ut) + \zeta_u \sin(ut)\bigr), \label{eq:Ddiag}\\
+  H_{\mathrm{PSD}}(x,y) \;&:=\; \sum_{r=1}^{R} \sigma_r\, f_r(x)\,f_r(y). \label{eq:Hpsd}
+\end{align}
+Here $\mathcal{U} := \{\frac{m\pi}{4} : m \in \{1,2,3,4,6,8,10,12,16,20,24,32\}\}$, $\rho_k \ge 0$, $\sigma_r \ge 0$, and each $f_r(x) = v_r^\top \Psi(x)$ is a rational linear combination of the $19$-dimensional smooth basis
+\[
+  \Psi(x) \;:=\; \bigl(1,\; x,\; x^2,\; \cos(\pi x),\; \sin(\pi x),\; \dots,\; \cos(8\pi x),\; \sin(8\pi x)\bigr)^\top.
+\]
+We pair $H$ with a nonnegative piecewise-linear weight $w_0(t) = \sum_{j=0}^{16} w_j \Lambda_j(t)$ on $[0,1]$, where $w_j \ge 0$ and $\Lambda_j(t) := \max(0, 1 - 16|t - j/16|)$ are the $17$ dyadic hat functions, and define the two-domain target
+\begin{equation}
+\label{eq:target}
+  \mathrm{target}(x,y) \;:=\; \begin{cases} c_{\mathrm{in}} - w_0(x+y), & x + y \le 1, \\ c_{\mathrm{in}} + d_{\mathrm{co}}, & x + y > 1. \end{cases}
+\end{equation}
+
+For any scalar coefficient $\kappa \in \R$ and certified interval $[a, b]$, write the exact sign-aware lower bound
+\[
+  \ell(\kappa; a, b) \;:=\; \min(\kappa a, \kappa b) \;=\; \begin{cases} \kappa a, & \kappa \ge 0, \\ \kappa b, & \kappa < 0. \end{cases}
+\]
+
+\begin{theorem}[Master Dual Contradiction]
+\label{thm:duality}
+Fix $c = 1 - \varepsilon \in (0,1)$ and a slice $[\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}] \subseteq [0,1]$. Suppose $H, w_0, c_{\mathrm{in}}, d_{\mathrm{co}}$ are as in~\eqref{eq:H-def}--\eqref{eq:target} (with $\rho_k \ge 0$, $\sigma_r \ge 0$, $w_j \ge 0$), and suppose certified constants $D_{0,\min}, D_{1,\min}, v_H \in \R$ and certified Fourier boxes $[C_{\min}(u), C_{\max}(u)]$, $[S_{\min}(u), S_{\max}(u)]$, $[L_2(u), U_2(u)]$ from Lemma~\ref{lem:pinning} satisfy:
+\begin{enumerate}
+  \item $D_{\mathrm{diag}}(t) \ge D_{0,\min}$ for all $t \in [0,1]$, and $D_{\mathrm{diag}}(t) \ge D_{1,\min}$ for all $t \in [1,2]$;
+  \item $H(x,y) \le \mathrm{target}(x,y) + v_H$ for all $(x,y) \in [0,1]^2$.
+\end{enumerate}
+Define the exact term-by-term lower bound $\mathrm{LB}(H) := \mathrm{LB}_{\mathrm{marg}} + \mathrm{LB}_{\mathrm{diag}}$ (in which every summand of~\eqref{eq:H-def} appears \emph{strictly once}) by
+\begin{align}
+  \mathrm{LB}_{\mathrm{marg}} &\;:=\; c_0 + \ell(a_S; E_{1,\mathrm{lo}}, E_{1,\mathrm{hi}}) + \ell(a_{X^2}; E_{2,\mathrm{lo}}, E_{2,\mathrm{hi}}) + 2\sum_{k=1}^{16} \rho_k R_{\mathrm{lb}}(k/16) \nonumber\\
+  &\qquad + 2\sum_{s\in\{1,2,4,8\}} \ell\bigl(\lambda_s; L_{\min}(s), L_{\max}(s)\bigr) \nonumber\\
+  &\qquad + \sum_{u\in\mathcal{U}} \Bigl(2\,\ell\bigl(\alpha_u; C_{\min}(u), C_{\max}(u)\bigr) + 2\,\ell\bigl(\beta_u; S_{\min}(u), S_{\max}(u)\bigr) + \ell\bigl(\gamma_u; L_2(u), U_2(u)\bigr)\Bigr), \label{eq:LB-marg}\\
+  \mathrm{LB}_{\mathrm{diag}} &\;:=\; c\int_0^1 D_{\mathrm{diag}}(t)\,dt \;+\; \ell(D_{0,\min}; \varepsilon_{0,\mathrm{lo}}, \varepsilon_{0,\mathrm{hi}}) \;+\; \ell(D_{1,\min}; \varepsilon_{1,\mathrm{lo}}, \varepsilon_{1,\mathrm{hi}}), \label{eq:LB-diag}
+\end{align}
+and define the exact upper bound
+\[
+  \mathrm{UB}(H) \;:=\; c_{\mathrm{in}} + \max(d_{\mathrm{co}}\varepsilon_{1,\mathrm{lo}},\, d_{\mathrm{co}}\varepsilon_{1,\mathrm{hi}}) - c\int_0^1 w_0(t)\,dt.
+\]
+If $\mathrm{LB}(H) - \mathrm{UB}(H) > v_H$, then no measure $\mu \in \Prob([0,1])$ satisfies~\eqref{eq:conv-decomp} with $\theta \in [\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}]$.
+\end{theorem}
+
+\begin{proof}
+Suppose such a measure $\mu$ existed and let $X, Y \sim \mu$ be i.i.d. By the disjoint decomposition~\eqref{eq:H-def}, $\E[H(X,Y)] = \E[H_{\mathrm{marg}}(X,Y)] + \E[D_{\mathrm{diag}}(X+Y)] + \E[H_{\mathrm{PSD}}(X,Y)]$.
+\begin{itemize}
+  \item Every term in $H_{\mathrm{marg}}$ is bounded below by its corresponding term in~\eqref{eq:LB-marg} via Proposition~\ref{prop:constraints}, Lemma~\ref{lem:pinning}, and $\E[\cos(u(X-Y))] = C(u)^2 + S(u)^2 \in [L_2(u), U_2(u)]$, giving $\E[H_{\mathrm{marg}}(X,Y)] \ge \mathrm{LB}_{\mathrm{marg}}$.
+  \item Integrating $D_{\mathrm{diag}}(t)$ against $\mu*\mu = c\,\Leb|_{[0,1]} + r_0 + r_1$ and invoking Remark~\ref{rem:atomic}(2) yields
+  \[
+    \E[D_{\mathrm{diag}}(X+Y)] \;\ge\; c\int_0^1 D_{\mathrm{diag}}(t)\,dt + D_{0,\min}\varepsilon_0 + D_{1,\min}\varepsilon_1 \;\ge\; \mathrm{LB}_{\mathrm{diag}}.
+  \]
+  In particular, the sum-domain terms $a_{S^2}(X+Y)^2$ and $\eta_s e^{-s(X+Y)}$ appear \emph{solely} in $D_{\mathrm{diag}}$ and are never double-counted in $\mathrm{LB}_{\mathrm{marg}}$.
+  \item Since $\sigma_r \ge 0$ for every $r$, $\E[H_{\mathrm{PSD}}(X,Y)] = \sum_{r=1}^R \sigma_r \E[f_r(X)]^2 \ge 0$.
+\end{itemize}
+Summing gives $\E[H(X,Y)] \ge \mathrm{LB}(H)$. On the other hand, integrating $H(x,y) \le \mathrm{target}(x,y) + v_H$ against $\mu \otimes \mu$ and invoking Remark~\ref{rem:atomic}(1) gives
+\[
+  \E[H(X,Y)] \;\le\; c_{\mathrm{in}} + d_{\mathrm{co}}\varepsilon_1 - c\int_0^1 w_0(t)\,dt - \int_{[0,1]} w_0\,dr_0 + v_H \;\le\; \mathrm{UB}(H) + v_H,
+\]
+since $w_0 \ge 0$ and $r_0 \ge 0$. Combining these yields $\mathrm{LB}(H) \le \E[H(X,Y)] \le \mathrm{UB}(H) + v_H$, contradicting $\mathrm{LB}(H) - \mathrm{UB}(H) > v_H$.
+\end{proof}
+
+\paragraph{Why rank-$1$ PSD cutting planes break the $0.4658$ wall.}
+Without $H_{\mathrm{PSD}}$, linear programming over $H(x,y) \le \mathrm{target}(x,y)$ dualizes to optimizing over arbitrary symmetric probability measures $\Pi \in \Prob([0,1]^2)$ (not necessarily product measures $\mu \otimes \mu$) whose pushforward under $(x,y)\mapsto x+y$ matches~\eqref{eq:conv-decomp} and whose marginals satisfy the moment, ramp, Laplace, and Fourier-box constraints. Around $\alpha \approx 0.4658$, non-product dual measures $\Pi$ carrying off-diagonal anti-correlated mass (supported on pairs $(x,y)$ where $v^\top\Psi(x)$ and $v^\top\Psi(y)$ take opposite signs) become feasible and stall the LP. At any such non-product dual $\Pi$, the empirical Gram matrix $G_\Pi := \iint \Psi(x)\Psi(y)^\top\,d\Pi(x,y)$ exhibits a strictly negative eigenvalue $\lambda_{\min}(G_\Pi) < 0$. Extracting a corresponding eigenvector $v$ adds the valid rank-$1$ cut
+\[
+  \iint_{[0,1]^2} (v^\top\Psi(x))(v^\top\Psi(y))\,d(\mu\otimes\mu) \;=\; \bigl(\E[v^\top\Psi(X)]\bigr)^2 \;\ge\; 0,
+\]
+cutting off $\Pi$. Iterating this spectral separation alongside semi-infinite violation cuts drives the certified bound smoothly from $0.4658$ down to $227/500 = 0.4540$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig2_theta_margins_and_w0.png}
+\caption{(a)~Exact-$\Q$ certified pre-margins $\mathrm{LB}-\mathrm{UB}$ (translucent bars) and guaranteed net contradiction margins $\mathrm{LB} - \mathrm{UB} - v_H > 2\times 10^{-4}$ (solid bars, reflecting the adaptive quadtree stopping buffer; true continuum slacks are $10\times$--$100\times$ larger, see Table~\ref{tab:slices}) across all $12$ contiguous rational slices partitioning $\theta \in [0,1]$ at $\alpha = 227/500 = 0.4540$. (b)~Optimal dyadic hat weight profiles $w_0(t) \ge 0$ in representative overflow regimes.}
+\label{fig:margins}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig3_2d_duality_surface.png}
+\caption{(a)~Certified 2D dual slack $\mathrm{target}(x,y) + v_H - H(x,y) \ge 0$ across $[0,1]^2$ for Slice~S05 ($\theta \in [0.4, 0.5]$), showing exact nonnegativity on both sides of $x+y=1$. (b)~Two-domain Minkowski hull $\mathcal{Z}(\pi/2, [0.4, 0.5])$ in the $z = \hat{\mu}(u)^2 = a+ib$ plane together with the convex upper parabola $4M^2 a + b^2 = 4M^4$ and linear tangent SOS lower certificate $4M^2 a + 2b_0 b = 4M^4 + b_0^2$.}
+\label{fig:surface}
+\end{figure}
+
+\section{Exact-\texorpdfstring{$\Q$}{Q} Continuum Certification and Three-Layer Verification}
+\label{sec:verification}
+
+The floating-point cutting-plane solver (\texttt{scripts/generate\_certificates.py}) is treated strictly as an \emph{untrusted oracle}: it exports $12$ compact rational certificates (coefficients rounded to denominator $10^5$, PSD vectors to denominator $10^4$) in \texttt{certificates/erdos791\_certs.json}. The proof of Theorem~\ref{thm:main} relies solely on the independent three-layer verification stack documented below.
+
+\subsection{Layer 1: Zero-Float AST-Audited Exact-\texorpdfstring{$\Q$}{Q} Continuum Verifier}
+The standalone script \texttt{scripts/verify\_zero\_float.py} verifies all $12$ slices from first principles using exclusively Python arbitrary-precision integers and \texttt{fractions.Fraction}. At startup, it parses its own AST and enforces \emph{zero} floating-point literals, \emph{zero} \texttt{ast.Div} (\texttt{/}), \emph{zero} \texttt{ast.Pow} (\texttt{**}), and \emph{zero} imports of \texttt{math}, \texttt{numpy}, \texttt{scipy}, or \texttt{mpmath}, and asserts all nonnegativity constraints $\rho_k \ge 0$, $\sigma_r \ge 0$, $w_j \ge 0$ on every parsed certificate. Its soundness invariants are:
+\begin{enumerate}
+  \item \textbf{Scaled-integer directed-rounding interval arithmetic ($S = 10^{12}$, internal $P = 10^{24}$):} Every real value is enclosed in $[a/S, b/S]$ ($a, b \in \Z$) via exact integer floor/ceil divisions and exact Newton integer square roots ($r^2 \le n < (r+1)^2$). Transcendentals are certified at internal precision $P = 10^{24}$ with explicit alternating-series remainder bounds added before rounding outward to $S$:
+  \begin{itemize}
+    \item $\pi$ via Machin's formula $\pi = 16\arctan(1/5) - 4\arctan(1/239)$ ($44$ and $20$ alternating terms plus next positive term), certifying $3141592653589/10^{12} < \pi < 3141592653590/10^{12}$;
+    \item $\cos(x)$ via exact $2\pi$-reduction onto $[-\pi,\pi]$, even parity $\cos(-a) = \cos(a)$ onto $[0,\pi]$, and reflection $\cos(\pi - a) = -\cos(a)$ onto $[0,2]$ (where the margin above $\pi/2$ absorbs tiny $\pi$-interval endpoints), followed by $2M = 28$ nonzero alternating even terms ($14$ sign-alternating pairs, $\sum_{k=0}^{27} (-1)^k r^{2k}/(2k)!$, terminating on an odd negative term) plus the explicit outward-rounded positive remainder bound $\lceil P\cdot r^{56}/56! \rceil = 1$ ULP at scale $P=10^{24}$ (since $r^{56}/56! < 10^{-57} \ll P^{-1}$), with $\sin(\theta) = \cos(\theta - \pi/2)$ and exact critical-point checks on non-trivial intervals;
+    \item $e^{-x}$ ($x \ge 0$) via exact dyadic halving $r = x/2^k \in [0,1]$, then $2M = 24$ alternating terms $\sum_{j=0}^{23} (-1)^j r^j/j!$ (terminating on an odd negative term) plus the explicit positive remainder bound $\lceil r^{24}/24! \rceil_P \le \lceil P/24! \rceil = 2$ ULPs at $P=10^{24}$, followed by $k$ interval squarings.
+  \end{itemize}
+  \item \textbf{Exact closed-form integrals for $R_{\mathrm{lb}}(\tau)$ and $D_{\mathrm{diag}}$:} For any ramp knot $\tau = k/16$, let $F_{1/2} := \max(0, 1 - \sqrt{\varepsilon_{1,\mathrm{hi}}})$. When $\tau \le 1/2$, $\int_0^\tau F_{\mathrm{lb}}(x)\,dx = \frac{2}{3}\sqrt{c}\,\tau^{3/2}$. When $\tau > 1/2$, because $F(x) \ge \sqrt{cx}$ and $F(x) \ge F_{1/2}$ both hold everywhere on $[1/2, \tau]$, choosing \emph{any} deterministic rational split point $b_{\mathrm{cut}} \in [1/2, \tau]$ (picked near $\min(\tau, F_{1/2}^2/c)$) gives the unconditionally sound closed-form lower bound
+  \[
+    \tau R_{\mathrm{lb}}(\tau) \;\ge\; \frac{2}{3}\sqrt{c}\,(1/2)^{3/2} \;+\; F_{1/2}(b_{\mathrm{cut}} - 1/2) \;+\; \frac{2}{3}\sqrt{c}\,\bigl(\tau^{3/2} - b_{\mathrm{cut}}^{3/2}\bigr),
+  \]
+  evaluated strictly in directed-rounding interval arithmetic. Similarly, the Lebesgue integral in~\eqref{eq:LB-diag} is evaluated via the exact closed form
+  \[
+    c\int_0^1 D_{\mathrm{diag}}(t)\,dt \;=\; c\left(\frac{a_{S^2}}{3} + \sum_{s\in\{1,2,4,8\}} \eta_s\frac{1-e^{-s}}{s} + \sum_{u\in\mathcal{U}}\left(\delta_u\frac{\sin u}{u} + \zeta_u\frac{1-\cos u}{u}\right)\right).
+  \]
+  \item \textbf{Exact Fourier hull and guarded parabola-tangent pinning:} For each $u \in \mathcal{U}$, Lemma~\ref{lem:hull} is executed with $n_{\mathrm{seg}} \in \{96, 128\}$ arc segments (enclosing every irrational arc endpoint and tangent intersection in an exact scale-$S$ interval box before evaluating directional maxima and rounding each $h_k$ upward) and $N_{\mathrm{dir}} = 120$ exact integer directions via half-plane-tracked Sutherland--Hodgman clipping (keeping every vertex a fresh $2\times 2$ Cramer solution; an empty clipped polygon would immediately certify infeasibility). Crucially, Lemma~\ref{lem:pinning}(3) lower pinning is invoked \emph{strictly} for the $4$ frequencies $u \in \{\pi/4, \pi/2, 3\pi/4, \pi\}$ ($u \le \pi$, where $\sin(ux) \ge 0$ guarantees $S \ge 0$) when $L_2 > 0$; for all $8$ frequencies $u > \pi$ (or whenever $L_2 = 0$), the verifier uses only the unconditional modulus box $[-U, U] \times [-U, U]$ with the scale-$S$ outward ceiling $U := \lceil \sqrt{U_2}\rceil_S$ (see Table~\ref{tab:s02-fourier} in Appendix~\ref{app:s02}).
+  \item \textbf{Exact 1D and branchwise 2D second-order Taylor continuum certification:} For $D_{\mathrm{diag}}(t)$ on $[0,1]$ and $[1,2]$, adaptive bisection with exact 2nd-order Taylor remainders certifies $D_{0,\min}$ and $D_{1,\min}$. On $[0,1]^2$, by symmetry $H(x,y) = H(y,x)$ we cover $\{0 \le x \le y \le 1\}$ by a finite quadtree of dyadic leaf squares $B = [x_0, x_0+h]\times [y_0, y_0+h]$ with $h = 2^{-d} \le 1/16$ ($d \ge 4$) and $x_0 = i h$, $y_0 = j h$ ($i, j \in \Z_{\ge 0}$). Each square $B$ is split along its anti-diagonal $x + y = x_0 + y_0 + h$ into closed lower and upper right triangles $T_-$ and $T_+$. By induction on $d \ge 4$, $2^{d-4}$ is an integer so $x \in [ih, (i+1)h]$ and $y \in [jh, (j+1)h]$ never contain any ramp knot $k/16$ in their interiors; likewise, on any triangle $T \in \{T_-, T_+\}$, the sum $s = x+y$ ranges over $[s_{\mathrm{lo}}, s_{\mathrm{hi}}]$ of width $h$ (either $[(i+j)h, (i+j+1)h]$ for $T_-$ or $[(i+j+1)h, (i+j+2)h]$ for $T_+$), which is always contained in a unique knot interval $[r/16, (r+1)/16]$ and never straddles $x+y=1$ in its interior.
+
+  We define the smooth affine target branch $\mathrm{target}_T$ on each closed triangle $T \in \{T_-, T_+\}$ covering all four positions relative to $x+y=1$:
+  \begin{itemize}
+    \item if $s_{\mathrm{hi}} \le 1$ (covering $T_-$ whenever $x_0+y_0+h \le 1$ and $T_+$ whenever $x_0+y_0+2h \le 1$), $\mathrm{target}_T(x,y)$ is the affine restriction of $c_{\mathrm{in}} - w_0(x+y)$ to the unique knot interval $[r/16, (r+1)/16] \supseteq [s_{\mathrm{lo}}, s_{\mathrm{hi}}]$, which equals $\mathrm{target}(x,y)$ everywhere on closed $T$ (including any boundary points on $x+y=1$);
+    \item if $s_{\mathrm{lo}} \ge 1$ (covering $T_+$ whenever $x_0+y_0+h \ge 1$ and $T_-$ whenever $x_0+y_0 \ge 1$), $\mathrm{target}_T(x,y) := c_{\mathrm{in}} + d_{\mathrm{co}}$ constantly on closed $T$, matching $\mathrm{target}(x,y)$ everywhere on $T \setminus \{x+y=1\}$ and extending continuously to any boundary point of $T$ on $x+y=1$.
+  \end{itemize}
+  Each branch $G_T := H - \mathrm{target}_T$ is therefore individually $C^\infty$ on closed $T$. Globally across the union of all leaf triangles covering $\{0 \le x \le y \le 1\}$: every point with $x+y < 1$ lies in a leaf triangle with $s_{\mathrm{hi}} \le 1$; every point with $x+y > 1$ lies in a leaf triangle with $s_{\mathrm{lo}} \ge 1$; and every boundary point $(x,y)$ on $x+y = 1$ ($0 \le x \le 1/2$, $y = 1-x$) is a limit point of $\{x+y < 1\} \cap \{0 \le x \le y \le 1\}$ and thus lies in at least one closed leaf triangle $T$ with $s_{\mathrm{hi}} \le 1$ (either on the hypotenuse of a $T_-$ with $x_0+y_0+h=1$ or at the top-right vertex of a $T_+$ with $x_0+y_0+2h=1$), where $\mathrm{target}_T(x,y) = c_{\mathrm{in}} - w_0(1) = \mathrm{target}(x,y)$. Hence certifying $\max_T G_T \le v_H$ across all leaf triangles $T$ proves $H(x,y) \le \mathrm{target}(x,y) + v_H$ pointwise on all of $[0,1]^2$. Expanding each smooth branch $G_T$ ($T \in \{T_-, T_+\}$) separately around the shared hypotenuse midpoint $m = (x_0 + h/2, y_0 + h/2) \in T_- \cap T_+$ using its own one-sided value $G_T(m)$ and gradient $\nabla G_T(m)$ (with $|\Delta x|, |\Delta y| \le h/2$ and $\nabla^2 \mathrm{target}_T \equiv 0$) gives
+  \begin{align*}
+    \max_{(x,y)\in T} G_T(x,y)
+    &\;\le\; \max_{v \in \mathrm{Vert}(T)} \bigl(G_T(m) + \nabla G_T(m)\cdot(v - m)\bigr) \\
+    &\qquad + \frac{h^2}{8}\Bigl(\max(0, \overline{H_{xx}}(B)) + 2\,\overline{|H_{xy}|}(B) + \max(0, \overline{H_{yy}}(B))\Bigr),
+  \end{align*}
+  where $H_{\mathrm{PSD}}$ is evaluated via its exact rational Gram matrix $M = \sum_{r=1}^R \sigma_r v_r v_r^\top \in \Q^{19\times 19}$ (after asserting every $\sigma_r \ge 0$), preserving exact cross-term cancellations inside interval arithmetic.
+\end{enumerate}
+
+\paragraph{Early-stopping quadtree buffer vs.\ true continuum slack.}
+To avoid unnecessary subdivision far from feasibility boundaries, the verifier halts subdividing any square $B$ as soon as its certified upper bound drops below $(\mathrm{LB} - \mathrm{UB}) - 2\times 10^{-4}$. Thus the column ``Cert.\ $v_H$'' in Table~\ref{tab:slices} is an \emph{early-stopped certified upper bound} on $\max_{[0,1]^2}(H - \mathrm{target})$, whereas the empirical fine-grid peak (also reported in Table~\ref{tab:slices}) lies $2.5\times$--$136\times$ below $\mathrm{LB}-\mathrm{UB}$ (giving empirical gaps $(\mathrm{LB}-\mathrm{UB}) - \mathrm{Peak}$ from $+0.00428$ on S12 up to $+0.13935$ on S02). Every single slice attains a strictly positive exact-$\Q$ net contradiction margin $\mathrm{LB} - \mathrm{UB} - v_H > 2\times 10^{-4} > 0$, completing the proof of Theorem~\ref{thm:main}.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Complete exact-$\Q$ continuum certification ledger across all $12$ contiguous rational slices partitioning $\theta \in [0,1]$ at $\alpha = 227/500 = 0.4540$ ($c = 227/250$, $\varepsilon = 23/250$, scale $S = 10^{12}$, certificate SHA-256 \texttt{6ed33704ebb69139...}). Displayed 6-decimal entries truncate exact scaled integers (\texttt{val\_S // 10\textasciicircum 6}, which can differ by $10^{-6}$ across columns while exact integers satisfy \texttt{pre\_margin\_S - vH\_hi\_S = net\_margin\_S > 0}). ``Peak'' reports the empirical fine-grid $\max(H - \mathrm{target})$; ``Cert.\ $v_H$'' is the early-stopped exact-$\Q$ upper bound halting below $(\mathrm{LB}-\mathrm{UB}) - 2\times 10^{-4}$.}
+\label{tab:slices}
+\begin{tabular}{@{}lcrrrrrrr@{}}
+\toprule
+Slice & $[\theta_{\mathrm{lo}}, \theta_{\mathrm{hi}}]$ & $\mathrm{LB}-\mathrm{UB}$ & Peak & Cert.\ $v_H$ & Net ($>0$) & 2D sq. & 1D cells & PSD \\
+\midrule
+S01 & $[0/10,\, 1/10]$   & $+0.042569$ & $0.00056$ & $+0.042347$ & $+0.000222$ & $8{,}408$  & $138+116$ & $14$ \\
+S02 & $[1/10,\, 2/10]$   & $+0.140383$ & $0.00103$ & $+0.140128$ & $+0.000255$ & $5{,}449$  & $100+96$  & $13$ \\
+S03 & $[2/10,\, 3/10]$   & $+0.096568$ & $0.00396$ & $+0.096333$ & $+0.000234$ & $7{,}600$  & $108+108$ & $17$ \\
+S04 & $[3/10,\, 4/10]$   & $+0.049827$ & $0.00068$ & $+0.049591$ & $+0.000236$ & $10{,}435$ & $108+150$ & $20$ \\
+S05 & $[4/10,\, 5/10]$   & $+0.058631$ & $0.00231$ & $+0.058216$ & $+0.000415$ & $16{,}458$ & $124+180$ & $28$ \\
+S06 & $[5/10,\, 6/10]$   & $+0.024455$ & $0.00156$ & $+0.024243$ & $+0.000211$ & $24{,}922$ & $86+106$  & $23$ \\
+S07 & $[6/10,\, 7/10]$   & $+0.049719$ & $0.00306$ & $+0.049514$ & $+0.000205$ & $16{,}299$ & $126+110$ & $27$ \\
+S08 & $[7/10,\, 8/10]$   & $+0.017373$ & $0.00199$ & $+0.017173$ & $+0.000200$ & $29{,}995$ & $124+108$ & $30$ \\
+S09 & $[16/20,\, 17/20]$ & $+0.008411$ & $0.00330$ & $+0.008211$ & $+0.000200$ & $78{,}380$ & $120+122$ & $33$ \\
+S10 & $[17/20,\, 18/20]$ & $+0.016875$ & $0.00104$ & $+0.016665$ & $+0.000209$ & $44{,}201$ & $120+126$ & $34$ \\
+S11 & $[18/20,\, 19/20]$ & $+0.019097$ & $0.00348$ & $+0.018896$ & $+0.000200$ & $54{,}130$ & $120+106$ & $33$ \\
+S12 & $[19/20,\, 20/20]$ & $+0.006755$ & $0.00248$ & $+0.006554$ & $+0.000200$ & $67{,}747$ & $126+116$ & $36$ \\
+\midrule
+\textbf{Total} & $\mathbf{[0, 1]}$ & \multicolumn{4}{c}{All $12/12$ slices PASS ($>2\times 10^{-4}$)} & $\mathbf{364{,}024}$ & $\mathbf{2{,}844}$ & $\mathbf{308}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Layer 2: Constructive Lean~4.36.0 Formalization (\texorpdfstring{\texttt{Init}}{Init}-Only)}
+To eliminate logical bugs in the algebraic, moment, sum-of-squares, pinning, and duality core, we formalized $44$ constructive theorems in \texttt{lean/Erdos791Duality.lean} and audited every theorem in \texttt{lean/AuditAxioms.lean} under Lean~4.36.0 with \texttt{-DwarningAsError=true} and \emph{zero} external dependencies (\texttt{Init}-only, no Mathlib). Formalized results include:
+\begin{itemize}
+  \item Exact unreduced rational arithmetic (\texttt{RatQ}) with transitive equality/order and square/product nonnegativity;
+  \item All four parabola-tangent SOS identities and all five pinning theorems of Lemma~\ref{lem:pinning}, plus Lagrange's 2D identity and modulus projection lower bound;
+  \item Finite-support product expectation monotonicity, linearity, rank-$1$ factorization, PSD sum-of-squares nonnegativity ({\small\texttt{psd\_\allowbreak sos\_\allowbreak sum\_\allowbreak nonneg}}), the quadratic moment identity ({\small\texttt{quad\_\allowbreak moment\_\allowbreak identity}}), the CDF square bound ({\small\texttt{cdf\_\allowbreak sq\_\allowbreak ge\_\allowbreak conv\_\allowbreak lower}}), and the tail overflow bound ({\small\texttt{tail\_\allowbreak sq\_\allowbreak le\_\allowbreak overflow}});
+  \item Discrete Rohrbach diagonal-representation accounting, Master Duality Contradiction ({\small\texttt{master\_\allowbreak duality\_\allowbreak contradiction}}), constructive completeness of the $12$-slice partition of $[0,1]$ ({\small\texttt{slice\_\allowbreak partition\_\allowbreak covers\_\allowbreak unit\_\allowbreak interval}}), and the 89-year record chain ({\small\texttt{historical\_\allowbreak record\_\allowbreak chain}}, {\small\texttt{reciprocal\_\allowbreak record\_\allowbreak beats\_\allowbreak all}}).
+\end{itemize}
+Running \texttt{AuditAxioms.lean} confirms that all $44/44$ theorems depend only on $\{\texttt{propext},\ \texttt{Quot.sound}\}$ (or no axioms), with \textbf{zero \texttt{sorryAx}}, \textbf{zero \texttt{Classical.choice}}, and \textbf{zero \texttt{Lean.ofReduceBool}}.
+
+\subsection{Layer 3: Adversarial Cross-Validation and Tampering Suite}
+The independent test suite \texttt{tests/test\_adversarial.py} ($8/8$ tests passing under \texttt{pytest}) cross-validates Layer~1 against an independent floating-point evaluator and adversarial stress tests: (1)~AST zero-float purity check; (2)~exact parameter consistency and record dominance; (3)~unit-interval partition completeness; (4)~soundness of all Machin $\pi$, $\cos/\sin$, and $\exp$ enclosures against IEEE-754 references; (5)~$2{,}000$ randomized adversarial tests of the parabola-tangent SOS pinning theorems; (6)~evaluation of all $12$ slices on $4{,}000$ random points, corners, and $x+y=1\pm 10^{-9}$ boundaries confirming $\max(H-\mathrm{target}) \le v_H$, plus verification of moment/CDF/tail identities on real finite additive $2$-bases; (7)~certificate tampering detection confirming that perturbing $c_{\mathrm{in}}$ causes Layer~1 to reject; and (8)~SHA-256 checksum matching between \texttt{erdos791\_certs.json} and \texttt{verified\_manifest.json}.
+
+\begin{remark}[Explicit Verification Boundary]
+The Lean~4 kernel (Layer~2) formally certifies the finite-support algebraic, sum-of-squares, parabola-tangent pinning, master duality, partition-completeness, and rational record-dominance core. The analytic weak-$*$ limit (Theorem~\ref{thm:reduction}) and Borel-measure duality (Theorem~\ref{thm:duality}) are proved in full in Sections~\ref{sec:reduction}--\ref{sec:duality}, and the numerical continuum certification of all $12$ rational certificates across $[0,1]^2$ is performed by the AST-audited exact-$\Q$ verifier (Layer~1) and cross-checked by the adversarial test suite (Layer~3).
+\end{remark}
+
+\section{The Continuous Abel Benchmark (\texorpdfstring{$\pi/8$}{pi/8}) and Open Problems}
+\label{sec:open}
+
+Theorem~\ref{thm:main} proves a stronger statement than the discrete bound on Erd\H{o}s Problem \#791: it rules out \emph{any} Borel probability measure $\mu \in \Prob([0,1])$ satisfying $(\mu * \mu)(E) \ge \frac{227}{250}\,\Leb(E)$ on $[0,1]$. How far can continuous measure relaxations alone push $\alpha$?
+
+Consider the explicit Abel density $f_*(x) := \frac{1}{2\sqrt{x}}$ on $(0,1]$, which satisfies $\int_0^1 f_*(x)\,dx = 1$. For every $t \in (0,1]$, the Beta integral gives the \emph{exact flat autoconvolution}
+\[
+  (f_* * f_*)(t) \;=\; \frac{1}{4}\int_0^t \frac{dx}{\sqrt{x(t-x)}} \;=\; \frac{\pi}{4} \;\approx\; 0.785398,
+\]
+corresponding to $\alpha_{\mathrm{Abel}} = \frac{\pi}{8} \approx 0.392699$ (and $g(n)^2/n \approx 8/\pi \approx 2.546479$). Moreover, for any signed perturbation $\nu$ on $[0,1]$ with $\nu([0,1]) = 0$, the Abel-inversion identity $\int_0^1 (1-t)^{-1/2}(f_* * \nu)(t)\,dt = \frac{\pi}{2}\nu([0,1]) = 0$ shows that $f_*$ is a first-order stationary point of the continuous autoconvolution problem. Note that $\mu_*$ has overflow fraction $\theta_* = (1 - \pi/4)^{-1} \int_1^2 (f_* * f_*)(t)\,dt = 1$ (since $r_0 \equiv 0$), directly explaining why our tightest slices occur in S09--S12 ($\theta \in [0.80, 1.00]$). Numerical multi-start optimization over discretized densities on $[0,1]$ consistently converges to $c \approx \pi/4$, motivating three sharp open problems:
+
+\begin{problem}[Pushing Spectral PSD Certificates Toward $0.450$ and $\pi/8$]
+Enlarging the smooth PSD basis $\Psi(x)$ beyond $K_{\mathrm{trig}} = 8$ (e.g.\ $K_{\mathrm{trig}} = 12$--$16$) and refining $\theta$-slices near $[0.80, 1.00]$ should push the certified upper bound below $0.450$. What is the practical limit of two-domain pinned-phase SDP duality?
+\end{problem}
+
+\begin{problem}[Exact Continuous Extremum]
+Does the Abel density $f_*(x) = \frac{1}{2\sqrt{x}}$ attain the exact continuous supremum
+\[
+  \sup_{\mu \in \Prob([0,1])} \sup\bigl\{c \ge 0 : (\mu * \mu)(E) \ge c\,\Leb(E)\ \text{for all Borel } E \subseteq [0,1]\bigr\} \;=\; \frac{\pi}{4}?
+\]
+If so, $\alpha_{\mathrm{Abel}} = \pi/8 \approx 0.3927$ is an insurmountable barrier for any proof passing solely through the continuous autoconvolution relaxation~\eqref{eq:conv-decomp}.
+\end{problem}
+
+\begin{problem}[Bridging the Discrete--Continuous Gap]
+Between Kohonen's discrete lower bound $85/294 \approx 0.2891$ and the continuous barrier $\pi/8 \approx 0.3927$ lies a gap of $> 0.103$. Incorporating genuinely discrete arithmetic constraints (such as modular residue-class distributions or bounded-energy sumset restrictions) into our dual framework remains an exciting challenge.
+\end{problem}
+
+\paragraph{Reproducibility.} All source code, exact rational certificates ({\small\texttt{certificates/erdos791\_certs.json}}), the SHA-256 verification manifest, Lean~4.36.0 files, adversarial tests, and figure scripts are released under the MIT license at \url{https://github.com/lluiseriksson/erdos-791-additive-2-bases}.
+
+\appendix
+\section{Worked Certificate Data for Slice S02 (\texorpdfstring{$\theta \in [1/10, 2/10]$}{theta in [1/10, 2/10]})}
+\label{app:s02}
+
+To make the numerical certificate structure directly auditable inside the manuscript, Tables~\ref{tab:s02-fourier} and~\ref{tab:s02-coeffs} display the complete certified per-frequency Fourier boxes (from Lemmas~\ref{lem:hull}--\ref{lem:pinning}) and every nonzero linear/diagonal/hat coefficient for representative Slice~S02 ($\theta \in [1/10, 2/10]$, $\varepsilon_{0,\mathrm{lo}} = 184/2500$, $\varepsilon_{0,\mathrm{hi}} = 207/2500$, $\varepsilon_{1,\mathrm{lo}} = 23/2500$, $\varepsilon_{1,\mathrm{hi}} = 46/2500$). On Slice~S02, the 1D verifier certifies $D_{0,\min} = 3.112072212725$ on $[0,1]$ ($100$ cells) and $D_{1,\min} = -5.601339251807$ on $[1,2]$ ($96$ cells), paired with $13$ rank-$1$ PSD terms with nonnegative weights $\sigma_r \ge 0$ and vectors $v_r \in 10^{-4}\Z^{19}$ (archived verbatim in \texttt{erdos791\_certs.json}), yielding $\mathrm{LB}(H) - \mathrm{UB}(H) = +0.140383269300$ against an empirical peak violation of $0.00103$ and an early-stopped certified bound $v_H = +0.140128030883$ ($5{,}449$ squares, net margin $+0.000255238417 > 0$).
+
+\begin{table}[t]
+\centering
+\small
+\caption{Exact certified Fourier box enclosures for Slice~S02 ($\theta \in [1/10, 2/10]$) computed by \texttt{certify\_fourier\_box} (displayed to $6$ decimals). Notice that Lemma~\ref{lem:pinning}(3) lower pinning is applied strictly for $u \le \pi$ ($m \in \{1,2,3,4\}$); for all $u > \pi$ ($m \ge 6$), only the symmetric modulus box $[-U, U]^2$ is used.}
+\label{tab:s02-fourier}
+\begin{tabular}{@{}ccrrrrrr@{}}
+\toprule
+$m$ & $u = m\pi/4$ & $C_{\min}(u)$ & $C_{\max}(u)$ & $S_{\min}(u)$ & $S_{\max}(u)$ & $L_2(u)$ & $U_2(u)$ \\
+\midrule
+$1$  & $\pi/4$  & $+0.956679$ & $+0.969508$ & $+0.178122$ & $+0.213790$ & $+0.959259$ & $+0.976177$ \\
+$2$  & $\pi/2$  & $+0.842210$ & $+0.881886$ & $+0.331236$ & $+0.392615$ & $+0.856520$ & $+0.906834$ \\
+$3$  & $3\pi/4$ & $+0.683462$ & $+0.748415$ & $+0.436473$ & $+0.522341$ & $+0.719795$ & $+0.798462$ \\
+$4$  & $\pi$    & $+0.492417$ & $+0.595043$ & $+0.492417$ & $+0.595043$ & $+0.559629$ & $+0.660954$ \\
+\midrule
+$6$  & $3\pi/2$ & $-0.603745$ & $+0.603745$ & $-0.603745$ & $+0.603745$ & $+0.202039$ & $+0.364508$ \\
+$8$  & $2\pi$   & $-0.303412$ & $+0.303412$ & $-0.303412$ & $+0.303412$ & $+0.000000$ & $+0.092059$ \\
+$10$ & $5\pi/2$ & $-0.505506$ & $+0.505506$ & $-0.505506$ & $+0.505506$ & $+0.071470$ & $+0.255536$ \\
+$12$ & $3\pi$   & $-0.533593$ & $+0.533593$ & $-0.533593$ & $+0.533593$ & $+0.100655$ & $+0.284722$ \\
+$16$ & $4\pi$   & $-0.303412$ & $+0.303412$ & $-0.303412$ & $+0.303412$ & $+0.000000$ & $+0.092059$ \\
+$20$ & $5\pi$   & $-0.455688$ & $+0.455688$ & $-0.455688$ & $+0.455688$ & $+0.023582$ & $+0.207652$ \\
+$24$ & $6\pi$   & $-0.303412$ & $+0.303412$ & $-0.303412$ & $+0.303412$ & $+0.000000$ & $+0.092059$ \\
+$32$ & $8\pi$   & $-0.303412$ & $+0.303412$ & $-0.303412$ & $+0.303412$ & $+0.000000$ & $+0.092059$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Complete exact rational scalar, Laplace, Fourier, and dyadic hat coefficients for Slice~S02 (all entries in $10^{-5}\Z$; omitted terms are identically $0$). Fourier coefficients ($\beta_m, \gamma_m, \delta_m, \zeta_m$) are subscripted by the integer index $m$ corresponding to frequency $u = m\pi/4$ in~\eqref{eq:Hmarg}--\eqref{eq:Ddiag}. Combined with $13$ nonnegative-weight rank-$1$ PSD terms in \texttt{erdos791\_certs.json}, this certifies infeasibility on $\theta \in [1/10, 2/10]$.}
+\label{tab:s02-coeffs}
+\begin{tabular}{@{}lrlrlr@{}}
+\toprule
+Parameter & $10^5\times\text{val}$ & Parameter & $10^5\times\text{val}$ & Parameter & $10^5\times\text{val}$ \\
+\midrule
+$c_0$          & $-4{,}000{,}000$ & $\delta_{6}$   & $-800{,}000$ & $\gamma_{24}$  & $-242{,}071$ \\
+$c_{\mathrm{in}}$ & $-3{,}343{,}912$ & $\zeta_{6}$    & $-508{,}364$ & $\delta_{24}$  & $+23{,}268$  \\
+$d_{\mathrm{co}}$ & $+224{,}628$   & $\beta_{8}$    & $-94{,}574$  & $\zeta_{24}$   & $+70{,}175$  \\
+$\eta_2$       & $+78{,}325$      & $\gamma_{8}$   & $-800{,}000$ & $\gamma_{32}$  & $-76{,}949$  \\
+$\eta_4$       & $+800{,}000$     & $\delta_{8}$   & $-698{,}201$ & $\delta_{32}$  & $+17{,}863$  \\
+$\eta_8$       & $+800{,}000$     & $\zeta_{8}$    & $+1{,}981$   & $\zeta_{32}$   & $+20{,}514$  \\
+$\zeta_{3}$    & $-38{,}749$      & $\delta_{10}$  & $-625{,}103$ & $w_0, w_1$     & $127{,}259;\; 116{,}646$ \\
+$\gamma_{4}$   & $+509{,}439$     & $\zeta_{10}$   & $+800{,}000$ & $w_2, w_3$     & $112{,}075;\; 42{,}907$ \\
+$\zeta_{4}$    & $-11{,}178$      & $\gamma_{12}$  & $+160{,}328$ & $w_7, w_8$     & $10{,}569;\; 3{,}989$ \\
+$\delta_{12}$  & $+388{,}078$     & $\gamma_{16}$  & $-381{,}008$ & $w_{11}, w_{12}$ & $15{,}779;\; 29{,}052$ \\
+$\zeta_{12}$   & $+800{,}000$     & $\delta_{16}$  & $+193{,}781$ & $w_{13}, w_{14}$ & $43{,}470;\; 72{,}672$ \\
+$\delta_{20}$  & $+133{,}369$     & $\zeta_{16}$   & $+198{,}904$ & $w_{15}$       & $79{,}779$ \\
+$\zeta_{20}$   & $+207{,}553$     & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{12}
+
+\bibitem{Rohrbach1937}
+H.~Rohrbach,
+\emph{Ein Beitrag zur additiven Zahlentheorie},
+Math.\ Z.\ \textbf{42} (1937), 1--30.
+
+\bibitem{Moser1960}
+L.~Moser,
+\emph{On the representation of $1, 2, \dots, n$ by sums},
+Acta Arith.\ \textbf{6} (1960), 11--13.
+
+\bibitem{Riddell1960}
+J.~Riddell,
+\emph{On bases for sets of integers},
+Master's thesis, University of Alberta, 1960.
+
+\bibitem{MPR1969}
+L.~Moser, J.~R.~Pounder, and J.~Riddell,
+\emph{On the cardinality of $h$-bases for $n$},
+J.\ London Math.\ Soc.\ \textbf{44} (1969), 397--407.
+
+\bibitem{Klotz1969}
+W.~Klotz,
+\emph{Extremalbasen mit fester Elementeanzahl},
+J.\ Reine Angew.\ Math.\ \textbf{237} (1969), 194--220.
+
+\bibitem{Mrose1979}
+A.~Mrose,
+\emph{Untere Schranken f\"ur die Reichweiten von Extremalbasen fester Ordnung},
+Abh.\ Math.\ Sem.\ Univ.\ Hamburg \textbf{48} (1979), 118--124.
+
+\bibitem{GN2006}
+C.~S.~G\"unt\"urk and M.~B.~Nathanson,
+\emph{A new upper bound for finite additive bases},
+Acta Arith.\ \textbf{124} (2006), 235--255.
+
+\bibitem{Yu2009}
+G.~Yu,
+\emph{Upper bounds for finite additive $2$-bases},
+Proc.\ Amer.\ Math.\ Soc.\ \textbf{137} (2009), no.~1, 11--18.
+
+\bibitem{Yu2015}
+G.~Yu,
+\emph{A new upper bound for finite additive $h$-bases},
+J.\ Number Theory \textbf{156} (2015), 95--104.
+
+\bibitem{Alzahrani2016}
+S.~M.~Alzahrani,
+\emph{The Upper Bound of Finite Additive $2$-Bases},
+Master's thesis, Kent State University, 2016 (advisor: G.~Yu).
+
+\bibitem{Kohonen2017}
+J.~Kohonen,
+\emph{An improved lower bound for finite additive $2$-bases},
+J.\ Number Theory \textbf{174} (2017), 518--524.
+
+\bibitem{ErdosProblems791}
+T.~F.~Bloom,
+\emph{Erd\H{o}s Problem \#791},
+\url{https://www.erdosproblems.com/791} (accessed December 2026).
+
+\end{thebibliography}
+
+\end{document}
